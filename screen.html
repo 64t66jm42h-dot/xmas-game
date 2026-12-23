@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>큰 화면 - 크리스마스 반 대항전</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{--red:#b8182f;--deep:#8d0f22;--pine:#0e4a3a;--ink:#2a1216;--gold:#ffd45e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--red);color:#fff;font:2.6vh/1.4 Jua,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;word-break:keep-all}
+#v{height:100vh;display:flex;flex-direction:column;padding:3.5vh 3.5vw;gap:2.4vh}
+h1{font-size:7vh;line-height:1.1;margin:0;font-weight:400}p{margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:3vw}.top b{font-size:5.6vh;font-weight:400;line-height:1;white-space:nowrap}
+.fill{flex:1;min-height:0}
+/* 대기 */
+.lobby{display:grid;grid-template-columns:auto 1fr;gap:4vw;align-items:center}
+.qr{background:#fff;border-radius:3vh;padding:1.5vh;width:56vh}.qr img{display:block;width:100%}
+.url{font-size:3.4vh;overflow-wrap:anywhere;margin-top:1.2vh}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:1.6vh}
+.tile{border-radius:2vh;padding:1.4vh 0;text-align:center;border:.5vh solid #fff;text-shadow:0 1px 3px #0007}.tile b{display:block;font-size:6vh;line-height:1.05;font-weight:400}
+/* 트랙 */
+.track{background:#fff;color:var(--ink);border-radius:3vh;display:flex;flex-direction:column;overflow:hidden}
+.lane{flex:1;position:relative;border-bottom:.4vh dashed #d9e4e6}.lane:last-child{border:0}
+.lane .run{position:absolute;inset:0 calc(15vh + 2vw) 0 0}.lane .mv{position:absolute;bottom:4%;left:0;height:92%;aspect-ratio:210/110;transition:left .25s linear;max-height:21vh}
+.lane .mv svg{height:100%;display:block}
+.lane .goal{position:absolute;top:0;bottom:0;right:15vh;width:1.4vw;background:repeating-conic-gradient(#222 0 25%,#fff 0 50%) 0 0/1.4vw 1.4vw}
+.lane .rk{position:absolute;right:0;width:15vh;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:5vh;line-height:1}
+.lane .rk small{white-space:nowrap;font-size:2.3vh;margin-top:.6vh}
+.run .l1{animation:a .28s infinite alternate linear}.run .l2{animation:b .28s infinite alternate linear}
+.l1,.l2{transform-origin:131px 70px}@keyframes a{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}@keyframes b{from{transform:rotate(14deg)}to{transform:rotate(-14deg)}}
+.still .l1,.still .l2{animation:none}
+#cd{position:fixed;inset:0;display:grid;place-items:center;font-size:48vh;line-height:1;color:var(--red);-webkit-text-stroke:1.4vh #fff;paint-order:stroke;pointer-events:none}
+/* 순위표 */
+.rows{display:flex;flex-direction:column;gap:1.4vh}
+.row{flex:1;max-height:14vh;display:flex;align-items:center;gap:2vw;background:#fff;color:var(--ink);border-radius:2vh;padding:0 2.4vw;font-size:4.4vh;position:relative}
+.row .deer{height:80%;max-height:11vh}.row .grow{flex:1}.row.win{background:var(--gold)}
+.tag{background:var(--pine);color:#fff;border-radius:99px;padding:.4vh 1.4vw;font-size:3vh}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2vw}
+.box{background:#fff;color:var(--ink);border-radius:3vh;padding:2.4vh 1.6vw;display:flex;flex-direction:column;gap:1.4vh}.box h2{margin:0;font-weight:400;font-size:4.4vh}
+.chip{display:flex;align-items:center;gap:1vw;font-size:3.6vh;flex:1;max-height:11vh;border-radius:1.4vh;padding:0 .8vw}.chip i{width:4.6vh;height:4.6vh;border-radius:50%;flex:none}.chip span:last-child{margin-left:auto;font-size:2.8vh}
+.chip.up{background:var(--gold)}
+/* 소수결 */
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:2vw}
+.ab>div{border-radius:3vh;background:#fff;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:7.4vh;line-height:1.15;padding:2vh 2vw;gap:1.6vh}
+.ab>div+div{background:var(--pine);color:#fff}.ab .num{font-size:15vh;line-height:1}.ab.res>div{opacity:.45}.ab.res>.win{opacity:1;outline:1.2vh solid var(--gold)}
+.meter{height:2.4vh;border-radius:99px;background:#0003;overflow:hidden}.meter i{display:block;height:100%;background:var(--gold)}
+.bars{display:grid;grid-template-columns:repeat(10,1fr);gap:1.2vw;align-items:end}
+.bars>div{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.8vh}.bars i{display:block;width:100%;border-radius:1.2vh 1.2vh 0 0;border:.4vh solid #fff;border-bottom:0;min-height:.8vh}
+.bars b{font-weight:400;font-size:5vh;line-height:1}.bars small{font-size:2.6vh;white-space:nowrap}
+.rule{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2vw}.rule>div{background:#fff;color:var(--ink);border-radius:3vh;padding:3vh 2vw;font-size:4.2vh;line-height:1.35;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:2vh}.rule b{font-weight:400;font-size:9vh;line-height:1;color:var(--red)}
+#start{position:fixed;inset:0;border:0;background:var(--pine);color:#fff;font:7vh Jua,"Noto Sans KR","Noto Sans CJK KR",sans-serif;cursor:pointer}#start small{display:block;font-size:3vh;margin-top:2vh}
+#net{position:fixed;left:0;right:0;bottom:0;background:var(--ink);text-align:center;padding:1vh}
+.snow{position:fixed;top:-3vh;width:1.4vh;height:1.4vh;border-radius:50%;background:#fff;opacity:.75;pointer-events:none;animation:s linear infinite}@keyframes s{to{transform:translate(4vw,106vh)}}
+[hidden]{display:none!important}#v{position:relative;z-index:1}#cd,#start,#net{z-index:2}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.snow{display:none}}
+</style></head><body>
+<div id="v"></div><div id="cd" hidden></div><div id="net" hidden>서버에 다시 연결하는 중…</div>
+<button id="start">화면 시작하기<small>누르면 전체 화면과 효과음이 켜져요</small></button>
+<script src="common.js"></script>
+<script>
+{
+let S = null, end = 0, clock, ac, url = location.origin, known = new Set();
+const v = $('#v'), sum = a => a.reduce((x, y) => x + y, 0);
+fetch('/addr').then(r => r.text()).then(t => { url = t; if ($('.url')) $('.url').textContent = short(); });
+const short = () => url.replace(/^https?:\/\//, '');
+const beep = (f, d = .15, at = 0, g = .18) => { if (!ac) return; const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime + at; o.type = 'triangle'; o.frequency.value = f; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(a).connect(ac.destination); o.start(t); o.stop(t + d); };
+const tune = (...n) => n.forEach((f, i) => beep(f, .3, i * .13));
+$('#start').onclick = e => { try { ac = new AudioContext(); ac.resume(); } catch {} document.documentElement.requestFullscreen?.().catch(() => {}); $('#start').remove(); tune(523, 659, 784); try { navigator.wakeLock?.request('screen').catch(() => {}) } catch {} };
+connect(() => ({ t: 'hello', role: 'screen' }), msg, on => $('#net').hidden = on);
+
+function msg(m) {
+  if (m.t === 'r') rows(m.rows, m.left);
+  if (m.t === 'c' && S) { S.counts = m.counts; if (S.phase === 'lobby') tiles(); }
+  if (m.t === 'v' && S?.phase === 'voteOpen') voted(m.voted);
+  if (m.t === 's') { const was = S?.phase; S = m; if (m.left != null) end = performance.now() + m.left; draw(was); }
+}
+const cnt = c => S.counts[c];
+const bars = (vals, hot) => { const mx = Math.max(1, ...vals); return `<div class="bars fill">${vals.map((x, i) => `<div><b>${x}</b><i style="height:${x / mx * 72}%;background:${COLORS[i + 1]}"></i><small>${i + 1}반</small></div>`).join('')}</div>`; };
+function draw(was) {
+  clearInterval(clock); $('#cd').hidden = true;
+  const p = S.phase, top = (h, r = '') => `<div class="top"><h1>${h}</h1><b id="r">${r}</b></div>`;
+  if (p === 'lobby') {
+    v.innerHTML = `<div class="top"><h1>크리스마스 반 대항전</h1><b id="r"></b></div><div class="lobby fill"><div><div class="qr"><img src="/qr.svg" alt="접속 QR 코드"></div><div class="url"></div></div><div><p style="font-size:4vh;margin-bottom:2.4vh">QR을 찍고 반과 번호를 입력하세요</p><div class="tiles"></div></div></div>`;
+    $('.url').textContent = short(); tiles();
+  } else if (p === 'raceBracket') {
+    const col = (h, i, cs) => { const r = S.results[i]; const list = r ? r.rank.map(x => x.c) : cs; return `<div class="box"><h2>${h}</h2>${list.length ? list.map((c, k) => `<div class="chip ${r && k < (i < 2 ? 2 : 1) && r.rank[k].n ? 'up' : ''}"><i style="background:${COLORS[c]}"></i><span>${c}반</span><span>${r ? k + 1 + '위' : ''}</span></div>`).join('') : '<p style="margin:auto;text-align:center">각 조 상위 2개 반이<br>올라와요</p>'}</div>`; };
+    const fin = [0, 1].flatMap(i => (S.results[i]?.rank || []).filter(r => r.n).slice(0, 2).map(r => r.c));
+    v.innerHTML = top('루돌프 레이싱 대진표') + `<div class="cols fill">${col('예선 1조', 0, S.groups[0])}${col('예선 2조', 1, S.groups[1])}${col('결승전', 2, fin)}</div>`;
+  } else if (p === 'raceIntro' || p === 'raceCount' || p === 'raceRun') {
+    v.innerHTML = top(HEAT[S.heat], p === 'raceIntro' ? '화면을 두드려 달려요!' : '') + `<div class="track fill ${p === 'raceRun' ? '' : 'still'}">${S.classes.map(c => `<div class="lane" id="l${c}"><div class="goal"></div><div class="run"><div class="mv">${deer(c)}</div></div><div class="rk"><span>${c}반</span><small>${cnt(c)}명</small></div></div>`).join('')}</div>`;
+    if (p !== 'raceRun') known.clear();
+    if (p === 'raceCount') { let l = 9; const f = () => { const s = Math.ceil((end - performance.now()) / 1000); if (s === l) return; l = s; $('#cd').hidden = s > 3 || s < 1; $('#cd').textContent = s; if (s <= 3 && s > 0) beep(440, .25); }; f(); clock = setInterval(f, 50); }
+    if (p === 'raceRun') { if (was === 'raceCount') { beep(880, .7, 0, .3); $('#cd').textContent = '출발!'; $('#cd').style.fontSize = '30vh'; $('#cd').hidden = false; setTimeout(() => { $('#cd').hidden = true; $('#cd').style.fontSize = ''; }, 900); } rows(S.rows, S.left); }
+  } else if (p === 'raceDone') {
+    const r = S.results[S.heat], f = S.heat === 2;
+    v.innerHTML = top(f ? '결승 결과' : `${HEAT[S.heat]} 결과`) + `<div class="rows fill">${r.rank.map((x, i) => `<div class="row ${x.n && i < (f ? 1 : 2) ? 'win' : ''}"><span>${i + 1}위</span>${deer(x.c)}<span class="grow">${x.c}반</span>${x.n && !f && i < 2 ? '<span class="tag">결승 진출</span>' : x.n && f && !i ? '<span class="tag">우승</span>' : ''}<span>${!x.n ? '참가자 없음' : x.fin ? x.fin.toFixed(3) + '초' : Math.floor(x.p * 100) + '%'}</span></div>`).join('')}</div><p style="font-size:3.4vh;text-align:center">연타왕 ${r.mvp.map((m, i) => `${i + 1}위 ${m.c}반 ${m.n}번 (${m.taps}회)`).join(', ') || '없음'}</p>`;
+    if (was === 'raceRun') tune(523, 659, 784, 1047, 784, 1047);
+  } else if (p === 'voteIntro') {
+    v.innerHTML = top('소수결 대결', '10개 반 전체 참가') + `<div class="rule fill"><div><b>1</b>두 선택지 중 하나를 폰으로 고른다</div><div><b>2</b>더 적은 사람이 고른 쪽이 이긴다</div><div><b>3</b>이긴 쪽 학생 1명마다 반 점수 1점</div></div><p style="font-size:3.6vh;text-align:center">동점이거나 모두 같은 쪽을 고르면 점수가 없어요</p>`;
+  } else if (p === 'voteOpen') {
+    v.innerHTML = top(`${S.no}라운드${S.double ? ' (점수 2배)' : ''}`, '') + `<h1 style="text-align:center;font-size:8vh">${esc(S.q.q)}</h1><div class="ab fill"><div>${esc(S.q.a)}</div><div>${esc(S.q.b)}</div></div><div class="top"><p style="font-size:3.6vh;white-space:nowrap"><span id="vd"></span></p><div class="meter" style="flex:1"><i id="mt"></i></div></div>`;
+    voted(S.voted); let l = 99;
+    const f = () => { const ms = Math.max(0, end - performance.now()), s = Math.ceil(ms / 1000); $('#mt').style.width = ms / S.sec / 10 + '%'; if (s !== l) { l = s; $('#r').textContent = s ? s + '초' : '마감!'; if (s <= 5 && s) beep(520, .12); if (!s) beep(300, .5); } if (!ms) clearInterval(clock); }; f(); clock = setInterval(f, 100);
+  } else if (p === 'voteResult') {
+    const r = S.round, side = i => `<div class="${r.win === i ? 'win' : ''}">${esc(i ? r.b : r.a)}<span class="num">${r.n[i]}명</span></div>`;
+    v.innerHTML = top(r.win < 0 ? '무효! 점수가 없어요' : `소수는 '${esc(r.win ? r.b : r.a)}'`, `${S.no}라운드`) + `<div class="ab ${r.win < 0 ? '' : 'res'}" style="height:42vh">${side(0)}${side(1)}</div>${r.pts ? `<p style="font-size:3.4vh">이번 라운드 반별 점수${r.double ? ' (2배)' : ''}</p>${bars(r.pts.slice(1))}` : ''}`;
+    if (was === 'voteOpen') r.win < 0 ? tune(392, 330) : tune(523, 784, 1047);
+  } else if (p === 'voteBoard') {
+    v.innerHTML = top('소수결 점수판', S.no ? `${S.no}라운드까지` : '') + bars(S.scores.slice(1));
+  } else if (p === 'voteFinal') {
+    const r = ranked(S.scores.slice(1).map((s, i) => ({ c: i + 1, s })).sort((a, b) => b.s - a.s), 's');
+    v.innerHTML = top('소수결 최종 결과') + `<div class="cols fill" style="grid-template-columns:1.25fr 1fr"><div class="rows">${r.slice(0, 3).map(x => `<div class="row ${x.rank === 1 ? 'win' : ''}" style="max-height:none;font-size:6.4vh"><span>${x.rank}위</span>${deer(x.c)}<span class="grow">${x.c}반</span><span>${x.s}점</span></div>`).join('')}</div><div class="box">${r.slice(3).map(x => `<div class="chip"><span>${x.rank}위</span><i style="background:${COLORS[x.c]}"></i><span>${x.c}반</span><span>${x.s}점</span></div>`).join('')}</div></div>`;
+    if (was !== p) tune(523, 659, 784, 1047, 784, 1047, 1319);
+  }
+}
+function tiles() { $('#r').textContent = `${sum(S.counts)}명 접속`; $('.tiles').innerHTML = S.counts.slice(1).map((n, i) => `<div class="tile" style="background:${COLORS[i + 1]}">${i + 1}반<b>${n}</b></div>`).join(''); }
+function voted(n) { S.voted = n; $('#vd').textContent = `${n} / ${sum(S.counts)}명 선택`; }
+function rows(rs, left) {
+  if (S?.phase !== 'raceRun') return;
+  $('#r').textContent = `${Math.max(0, Math.ceil(left / 1000))}초`;
+  rs.forEach((r, i) => {
+    const l = $('#l' + r.c); if (!l) return;
+    const mv = l.querySelector('.mv'); mv.style.left = `calc((100% - ${mv.offsetWidth}px) * ${r.p})`;
+    l.querySelector('.rk').innerHTML = r.fin ? `<span style="color:var(--red)">${i + 1}위</span><small>${r.c}반 ${r.fin.toFixed(3)}초</small>` : `<span>${r.c}반</span><small>${r.n ? Math.floor(r.p * 100) + '%' : '참가자 없음'}</small>`;
+    if (r.fin && !known.has(r.c)) { known.add(r.c); tune(784, 1047); }
+  });
+}
+for (let i = 0; i < 26; i++) { const d = document.createElement('i'); d.className = 'snow'; d.style.cssText = `left:${Math.random() * 100}vw;animation-duration:${9 + Math.random() * 10}s;animation-delay:-${Math.random() * 19}s;scale:${.4 + Math.random()}`; document.body.prepend(d); }
+}
+</script></body></html>

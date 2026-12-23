@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>진행자 - 크리스마스 반 대항전</title>
+<style>
+:root{--red:#b8182f;--pine:#0e4a3a;--ink:#2a1216;--line:#e3d5d5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;word-break:keep-all}
+header{position:sticky;top:0;background:var(--pine);color:#fff;padding:12px 20px;z-index:2}
+.in{max-width:1100px;margin:auto;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}
+#now{flex:1 1 240px;font-size:19px;font-weight:700}
+main{max-width:1100px;margin:auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px}
+h2{font-size:22px;margin:0 0 10px}h3{font-size:16px;margin:18px 0 6px}p{margin:6px 0}
+button,input,select{font:inherit;min-height:44px;border-radius:10px;border:1.5px solid #b9a5a5;background:#fff;color:var(--ink);padding:6px 14px}
+button{cursor:pointer;font-weight:600}button.main{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.4;cursor:default}
+header button.main{background:#ffd45e;border-color:#ffd45e;color:var(--ink);font-size:18px;min-height:50px;padding:6px 24px}
+:focus-visible{outline:3px solid #2f9be8;outline-offset:2px}
+.r{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.heat{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.cn{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}.cn div{border-radius:8px;border:2px solid;padding:4px}.cn b{font-size:20px;display:block;line-height:1.2}
+.ql{max-height:460px;overflow:auto;border-block:1px solid var(--line)}
+.q{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.q small{display:block;color:#75595c}.q.used{color:#957b7e}.q button{flex:none}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--ink);color:#fff;border-radius:10px;padding:12px 20px;max-width:92vw}
+#login{max-width:380px;margin:14vh auto;padding:20px;display:grid;gap:12px}
+[hidden]{display:none!important}
+</style></head><body>
+<form id="login"><h2 id="lt">진행자 화면</h2><p id="lp">연결하는 중…</p><input id="pin" type="password" aria-label="진행자 비밀번호" autocomplete="off"><button class="main">들어가기</button></form>
+<div id="app" hidden>
+<header><div class="in"><div id="now"></div><div class="r" id="act" style="margin:0"></div></div></header>
+<main>
+<section><h2>루돌프 레이싱</h2><p>예선 두 경기를 마치면 조별 상위 2개 반이 결승에 올라갑니다.</p><div id="heats"></div>
+<div class="r"><button data-a="bracket">대진표 띄우기</button><button data-a="shuffle">조 무작위 추첨</button><button data-ask="raceClear">레이싱 기록 지우기</button></div>
+<label class="r">경주 길이 <select id="goal"><option value="100">짧게 (1인 100회)</option><option value="150">보통 (1인 150회)</option><option value="200">길게 (1인 200회)</option></select></label>
+<h3>접속 현황 <span id="tot"></span></h3><div class="cn" id="cn"></div>
+<h3>준비와 정리</h3>
+<div class="r"><button data-a="lobby">QR 접속 화면 띄우기</button><button id="bots"></button></div>
+<form class="r" id="kick"><input name="c" inputmode="numeric" placeholder="반" aria-label="반" style="width:70px"><input name="n" inputmode="numeric" placeholder="번호" aria-label="번호" style="width:80px"><button>번호 비우기</button></form>
+<p style="font-size:14px;color:#75595c">다른 사람이 번호를 먼저 썼을 때 비우면 그 번호로 다시 들어올 수 있어요.</p>
+<div class="r"><button data-ask="reset">전체 초기화</button></div></section>
+<section><h2>소수결 대결</h2>
+<div class="r"><button data-a="voteIntro">규칙 화면</button><button data-a="voteBoard">점수판</button><button data-ask="voteFinal">최종 결과 발표</button></div>
+<div class="r"><label>투표 시간 <select id="sec"><option value="10">10초</option><option value="15">15초</option><option value="20">20초</option><option value="30">30초</option></select></label><label class="r" style="margin:0"><input type="checkbox" id="dbl" style="min-height:0;width:20px;height:20px"> 이번 라운드 점수 2배</label></div>
+<div class="r"><button data-ask="voteUndo" id="undo">직전 라운드 취소</button><button data-ask="voteClear">소수결 점수 지우기</button></div>
+<h3>질문 고르기 <span id="rn"></span></h3><div class="ql" id="ql"></div>
+<h3>질문 직접 추가</h3><form id="addq"><input name="q" maxlength="60" placeholder="질문" aria-label="질문" style="width:100%"><div class="r"><input name="x" maxlength="24" placeholder="선택지 1" aria-label="선택지 1" style="flex:1"><input name="y" maxlength="24" placeholder="선택지 2" aria-label="선택지 2" style="flex:1"><button>추가</button></div></form></section>
+</main></div><div id="toast" role="status" hidden></div>
+<script src="common.js"></script>
+<script>
+{
+let S = null, pin = '', tt, asked = null;
+const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 3500); };
+const send = connect(() => ({ t: 'hello', role: 'host' }), msg, on => { if (!on) toast('서버에 다시 연결하는 중…'); });
+const cmd = (a, o = {}) => { if (!send({ t: 'cmd', a, ...o })) toast('연결이 끊겨 있어요.'); };
+function msg(m) {
+  if (m.t === 'pin') { if (pin && !m.make) return send({ t: 'pin', pin }); pin = ''; $('#login').hidden = false; $('#app').hidden = true; $('#lp').textContent = m.make ? '진행자 비밀번호를 새로 정해 주세요. 4자리 이상이며, 학생에게는 알려 주지 마세요.' : '진행자 비밀번호를 입력해 주세요.'; }
+  if (m.t === 'pinok') { $('#login').hidden = true; $('#app').hidden = false; }
+  if (m.t === 'err') { toast(m.msg); if (!$('#login').hidden) { pin = ''; $('#lp').textContent = m.msg; } }
+  if (m.t === 'note') toast(m.msg);
+  if (m.t === 'c' && S) { S.counts = m.counts; people(); }
+  if (m.t === 'v') { const e = $('#vc'); if (e) e.textContent = `, ${m.voted}명 선택`; }
+  if (m.t === 's') { S = m; draw(); }
+}
+$('#login').onsubmit = e => { e.preventDefault(); pin = $('#pin').value; send({ t: 'pin', pin }); };
+const NAME = { lobby: 'QR 접속 화면', raceBracket: '레이싱 대진표', voteIntro: '소수결 규칙', voteBoard: '소수결 점수판', voteFinal: '소수결 최종 결과' };
+function draw() {
+  const p = S.phase, H = S.host, busy = /^race(Count|Run)$|^voteOpen$/.test(p);
+  $('#now').innerHTML = p === 'voteOpen' ? `${S.no}라운드 투표 중<span id="vc"></span>` : p === 'voteResult' ? `${S.no}라운드 결과` : NAME[p] || `${HEAT[S.heat]} ${{ raceIntro: '대기', raceCount: '출발 준비', raceRun: '진행 중', raceDone: '결과' }[p]}`;
+  // 상황에 맞는 다음 버튼
+  const next = H.questions.find(q => !H.rounds.some(r => r.id === q.id)), a = [];
+  const undone = [0, 1, 2].find(h => !H.results[h]);
+  if (p === 'raceIntro') a.push(['출발!', 'raceStart']);
+  else if (p === 'raceRun' || p === 'voteOpen') a.push([p === 'raceRun' ? '지금 끝내기' : '지금 마감', 'stop', {}, 1]);
+  else if (p === 'raceDone') a.push(['대진표 보기', 'bracket']);
+  else if (p === 'lobby' || p === 'raceBracket') a.push(undone != null ? [`${HEAT[undone]} 준비`, 'raceIntro', { heat: undone }] : ['소수결 규칙 화면', 'voteIntro']);
+  else if (p === 'voteResult') a.push(['점수판 보기', 'voteBoard']);
+  else if ((p === 'voteIntro' || p === 'voteBoard') && next) a.push(['다음 질문 시작', 'voteStart', { id: next.id }]);
+  $('#act').replaceChildren(...a.map(([t, c, o, plain]) => { const b = document.createElement('button'); b.textContent = t; if (!plain) b.className = 'main'; b.onclick = () => c === 'voteStart' ? vote(o.id) : cmd(c, o); return b; }));
+  $('#heats').innerHTML = [0, 1, 2].map(h => { const r = H.results[h], cs = h < 2 ? H.groups[h] : H.finalists; return `<div class="heat"><div><b>${HEAT[h]}</b><br>${r ? r.rank.map((x, i) => `${i + 1}위 ${x.c}반`).join(', ') : h === 2 && !H.ready ? '예선이 끝나면 정해져요' : cs.map(c => c + '반').join(', ')}</div><button data-heat="${h}" ${h === 2 && !H.ready ? 'disabled' : ''}>${r ? '다시 하기' : '준비'}</button></div>`; }).join('');
+  $('#goal').value = S.goal; $('#sec').value = H.voteSec; $('#undo').disabled = !H.rounds.length;
+  $('#bots').textContent = H.bots ? '가상 학생 빼기' : '연습용 가상 학생 270명 넣기';
+  $('#rn').textContent = H.rounds.length ? `(${H.rounds.length}라운드 진행)` : '';
+  const y = $('#ql').scrollTop;
+  $('#ql').innerHTML = H.questions.map(q => { const r = H.rounds.find(r => r.id === q.id); return `<div class="q ${r ? 'used' : ''}"><div>${esc(q.q)}<small>${esc(q.a)} / ${esc(q.b)}${r ? ` (${r.n[0]} 대 ${r.n[1]})` : `, ${esc(q.cat)}`}</small></div><button data-q="${+q.id}">${r ? '다시' : '시작'}</button></div>`; }).join('');
+  $('#ql').scrollTop = y;
+  for (const b of document.querySelectorAll('main button:not(#kick button), main select')) if (busy) b.disabled = true; else if (!(b.dataset.heat === '2' && !H.ready) && !(b.id === 'undo' && !H.rounds.length)) b.disabled = false;
+  people();
+}
+function people() { $('#tot').textContent = `${S.counts.reduce((x, y) => x + y, 0)}명${S.host?.bots ? ` (가상 ${S.host.bots}명 포함)` : ''}`; $('#cn').innerHTML = S.counts.slice(1).map((n, i) => `<div style="border-color:${COLORS[i + 1]}">${i + 1}반<b>${n}</b></div>`).join(''); }
+const vote = id => { cmd('voteStart', { id, double: $('#dbl').checked }); $('#dbl').checked = false; };
+// 되돌리기 어려운 버튼은 한 번 더 눌러야 실행
+const ask = (b, f) => { if (asked === b) { asked = null; b.textContent = b.dataset.txt; return f(); } if (asked) asked.textContent = asked.dataset.txt; asked = b; b.dataset.txt = b.textContent; b.textContent = '한 번 더 누르면 실행'; setTimeout(() => { if (asked === b) { asked = null; b.textContent = b.dataset.txt; } }, 3500); };
+document.querySelector('main').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.a) cmd(d.a);
+  if (d.ask) ask(b, () => cmd(d.ask));
+  if (d.heat) { const go = () => cmd('raceIntro', { heat: +d.heat }); S.host.results[d.heat] ? ask(b, go) : go(); }
+  if (d.q) vote(+d.q);
+  if (b.id === 'bots') cmd('bots', { on: !S.host.bots });
+};
+$('#goal').onchange = e => cmd('goal', { v: +e.target.value }); $('#sec').onchange = e => cmd('voteSec', { v: +e.target.value });
+$('#kick').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); cmd('kick', { c: f.get('c'), n: f.get('n') }); e.target.reset(); };
+$('#addq').onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (f.q.trim() && f.x.trim() && f.y.trim()) e.target.reset(); cmd('addQ', f); };
+}
+</script></body></html>

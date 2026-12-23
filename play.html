@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>크리스마스 반 대항전</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{--red:#b8182f;--deep:#8d0f22;--pine:#0e4a3a;--snow:#fff;--ink:#2a1216;--me:#b8182f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:var(--red);color:#fff;font:17px/1.5 Jua,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+main{min-height:100dvh;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;min-height:36px}
+#who{background:var(--me);border:2px solid #fff;border-radius:99px;padding:3px 14px;text-shadow:0 1px 2px #0006}
+#net{font-size:14px;color:#ffe3a0}
+#v{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:14px}
+h1{font-size:36px;line-height:1.15;margin:0;font-weight:400;word-break:keep-all}p{margin:0;word-break:keep-all}
+.big{font-size:72px;line-height:1}
+button,input{font:inherit}
+.cls{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.cls button{height:58px;border:3px solid transparent;border-radius:14px;color:#fff;font-size:18px;text-shadow:0 1px 2px #0008}
+.cls button[aria-pressed=true]{border-color:#fff;transform:scale(1.08)}
+input{width:100%;height:60px;border:0;border-radius:14px;text-align:center;font-size:24px;color:var(--ink);background:#fff}
+.go{height:62px;border:0;border-radius:14px;background:var(--pine);color:#fff;font-size:22px}
+.go:disabled{opacity:.45}.link{background:none;border:0;color:#fff;text-decoration:underline;font-size:15px;min-height:44px}
+#err{color:#ffe3a0;min-height:1.5em}
+#pad{flex:1;min-height:46vh;border:0;border-radius:32px;background:#fff;color:var(--ink);box-shadow:0 12px 0 #0004,inset 0 0 0 10px var(--me);display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+#pad.on{transform:translateY(8px);box-shadow:0 4px 0 #0004,inset 0 0 0 10px var(--me)}
+#pad .deer{width:min(72vw,300px)}#pad b{font-size:84px;line-height:1;font-weight:400}
+.bar{height:22px;border-radius:99px;background:#0003;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#fff;border-radius:99px;transition:width .5s linear}
+.vote{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:14px}
+.vote button{border:0;border-radius:26px;font-size:32px;color:var(--ink);background:#fff;padding:12px;word-break:keep-all;opacity:1}
+.vote button+button{background:var(--pine);color:#fff}
+.vote.has button{opacity:.45}.vote.has button[aria-pressed=true]{opacity:1;outline:7px solid #ffd45e}
+.card{background:#fff;color:var(--ink);border-radius:24px;padding:22px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
+</style></head><body>
+<main><header><span id="who" hidden></span><span id="net" role="status"></span></header><div id="v"></div></main>
+<script src="common.js"></script>
+<script>
+{
+const store = { get: () => { try { return localStorage.getItem('xmas-token') } catch { return null } }, set: v => { try { v ? localStorage.setItem('xmas-token', v) : localStorage.removeItem('xmas-token') } catch {} } };
+let S = null, me = null, token = store.get(), view = '', pend = 0, mine = 0, end = 0, pickC = 0, clock, myVote = null, change = false, bye = false;
+const v = $('#v');
+const send = connect(() => ({ t: 'hello', role: 'play', token }), msg, on => $('#net').textContent = on ? '' : '다시 연결하는 중…');
+
+function msg(m) {
+  if (m.t === 'joined') { token = m.token; store.set(token); change = false; bye = false; }
+  if (m.t === 'bye') { token = null; store.set(null); me = null; bye = true; view = ''; join(); }
+  if (m.t === 'err') { const e = $('#err'); if (e) e.textContent = m.msg; }
+  if (m.t === 'voteok') { myVote = m.v; marks(); }
+  if (m.t === 'r') rows(m.rows);
+  if (m.t === 's') { S = m; me = m.me; if (m.left != null) end = performance.now() + m.left; draw(); }
+}
+function draw() {
+  clearInterval(clock);
+  $('#who').hidden = !me;
+  if (!me) return join();
+  if (change) return;
+  $('#who').textContent = `${me.c}반 ${me.n}번`;
+  document.documentElement.style.setProperty('--me', COLORS[me.c]);
+  const p = S.phase; view = p;
+  if (p === 'lobby') {
+    v.innerHTML = `${deer(me.c)}<h1>접속 완료!</h1><p>이 화면을 켜 둔 채로 기다려 주세요.<br>게임이 시작되면 자동으로 바뀌어요.</p><button class="link" id="chg">반이나 번호를 잘못 골랐어요</button>`;
+    $('#chg').onclick = () => { change = true; view = ''; join(); };
+  } else if (p === 'raceIntro' || p === 'raceBracket') {
+    const mineUp = p === 'raceIntro' && S.classes.includes(me.c);
+    v.innerHTML = p === 'raceBracket' ? info('루돌프 레이싱', '큰 화면에서 대진표를 확인하세요.')
+      : mineUp ? `${deer(me.c)}<h1>${HEAT[S.heat]}, 우리 반 차례!</h1><p>출발 신호가 나오면 화면을 마구 두드리세요.<br>손가락을 여러 개 써도 돼요.</p>`
+      : info(HEAT[S.heat], '이번에는 응원할 차례예요. 큰 화면을 봐 주세요!');
+  } else if (p === 'raceCount' || p === 'raceRun') {
+    if (!S.classes.includes(me.c)) { v.innerHTML = info('응원 시간!', '큰 화면에서 경주가 펼쳐지고 있어요.'); return; }
+    if (p === 'raceCount') { mine = 0; pend = 0; }
+    else mine = Math.max(mine, me.taps + pend);
+    v.innerHTML = `<p id="st" style="font-size:22px">${p === 'raceRun' ? '두드려!' : '준비'}</p><div class="bar"><i id="pr"></i></div><button id="pad" aria-label="연타 버튼">${deer(me.c)}<b id="n">${mine}</b></button>`;
+    const pad = $('#pad'); let down = 0;
+    pad.addEventListener('pointerdown', e => { e.preventDefault(); down++; pad.classList.add('on'); if (S.phase !== 'raceRun') return; mine++; pend++; $('#n').textContent = mine; });
+    const up = () => { down = Math.max(0, down - 1); if (!down) pad.classList.remove('on'); };
+    for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, up);
+    pad.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    if (p === 'raceCount') { const f = () => { const s = Math.ceil((end - performance.now()) / 1000); $('#n').textContent = s > 3 ? '준비' : s > 0 ? s : '출발!'; }; f(); clock = setInterval(f, 100); }
+    if (S.rows) rows(S.rows);
+  } else if (p === 'raceDone') {
+    const r = S.results[S.heat], i = r.rank.findIndex(x => x.c === me.c);
+    if (i < 0) { v.innerHTML = info(`${HEAT[S.heat]} 종료`, '결과는 큰 화면에서 확인하세요.'); return; }
+    v.innerHTML = `${deer(me.c)}<h1>우리 반 ${i + 1}위</h1>${S.heat < 2 && i < 2 && r.rank[i].n ? '<p style="font-size:24px">결승 진출!</p>' : S.heat === 2 && i === 0 ? '<p style="font-size:24px">우승을 축하해요!</p>' : ''}<div class="card">내가 두드린 횟수<br><span class="big">${me.taps}</span></div>`;
+  } else if (p === 'voteIntro') {
+    v.innerHTML = `<h1>소수결 대결</h1><div class="card" style="font-size:19px">둘 중 <b>더 적은 사람이 고를 것 같은 쪽</b>을 고르세요.<br><br>소수 쪽을 고른 학생 수만큼 반 점수가 올라가요.</div>`;
+  } else if (p === 'voteOpen') {
+    myVote = me.vote;
+    v.innerHTML = `<p>${S.double ? '점수 2배! ' : ''}남은 시간 <span id="t"></span>초</p><h1 style="font-size:27px">${esc(S.q.q)}</h1><div class="vote"><button data-v="0">${esc(S.q.a)}</button><button data-v="1">${esc(S.q.b)}</button></div><p id="hint"></p>`;
+    for (const b of v.querySelectorAll('.vote button')) b.onclick = () => { if (performance.now() < end) send({ t: 'vote', v: +b.dataset.v }); };
+    marks();
+    const f = () => { const s = Math.max(0, Math.ceil((end - performance.now()) / 1000)); $('#t').textContent = s; if (!s) { $('#hint').textContent = '투표 마감!'; clearInterval(clock); } }; f(); clock = setInterval(f, 200);
+  } else if (p === 'voteResult') {
+    const r = S.round, my = me.vote, pt = r.pts ? r.pts[me.c] : 0;
+    const head = r.win < 0 ? '무효!' : my == null ? '선택하지 않았어요' : my === r.win ? '소수다!' : '다수였어요';
+    v.innerHTML = `<h1 style="font-size:52px">${head}</h1><p style="font-size:20px">${r.win < 0 ? '동점이거나 한쪽에 몰려서 점수가 없어요.' : my === r.win ? `내 덕분에 우리 반 +${r.double ? 2 : 1}점` : '다음 라운드를 노려 보세요.'}</p><div class="card">이번 라운드 우리 반<br><span class="big">+${pt}</span><br>누적 ${S.scores[me.c]}점</div>`;
+  } else {
+    const r = ranked(S.scores.slice(1).map((s, i) => ({ c: i + 1, s })), 's').find(x => x.c === me.c);
+    v.innerHTML = p === 'voteFinal' ? info('최종 결과 발표', '큰 화면을 봐 주세요!') : `<h1>우리 반 ${r.rank}위</h1><div class="card">누적 점수<br><span class="big">${r.s}</span></div>`;
+  }
+}
+const info = (h, t) => `<h1>${h}</h1><p style="font-size:19px">${t}</p>`;
+function marks() {
+  if (view !== 'voteOpen' || !$('.vote')) return;
+  $('.vote').classList.toggle('has', myVote != null);
+  for (const b of v.querySelectorAll('.vote button')) b.setAttribute('aria-pressed', String(+b.dataset.v === myVote));
+  $('#hint').textContent = myVote == null ? '하나를 눌러 고르세요' : '선택했어요. 마감 전까지 바꿀 수 있어요.';
+}
+function rows(rs) {
+  if (view !== 'raceRun' || !$('#pr')) return;
+  const i = rs.findIndex(r => r.c === me.c); if (i < 0) return;
+  $('#pr').style.width = rs[i].p * 100 + '%';
+  $('#st').textContent = rs[i].fin ? `우리 반 ${i + 1}위로 골인!` : `지금 우리 반 ${i + 1}위, 두드려!`;
+}
+function join() {
+  if (view === 'join') return; view = 'join'; pickC = 0; clearInterval(clock);
+  v.innerHTML = `<h1>크리스마스<br>반 대항전</h1><p>${bye ? '접속이 정리됐어요. 다시 들어와 주세요.' : '우리 반을 고르고 번호를 적어 주세요.'}</p><div class="cls">${COLORS.slice(1).map((c, i) => `<button style="background:${c}" data-c="${i + 1}" aria-pressed="false">${i + 1}반</button>`).join('')}</div><input id="num" inputmode="numeric" maxlength="2" placeholder="번호" aria-label="출석 번호" autocomplete="off"><button class="go" id="go" disabled>들어가기</button><p id="err" role="alert"></p>`;
+  const ok = () => $('#go').disabled = !(pickC && +$('#num').value > 0);
+  for (const b of v.querySelectorAll('.cls button')) b.onclick = () => { pickC = +b.dataset.c; for (const x of v.querySelectorAll('.cls button')) x.setAttribute('aria-pressed', String(x === b)); ok(); };
+  $('#num').oninput = e => { e.target.value = e.target.value.replace(/\D/g, ''); ok(); };
+  const go = () => { $('#err').textContent = ''; if (!send({ t: 'join', c: pickC, n: +$('#num').value })) $('#err').textContent = '연결 중이에요. 잠시 후 다시 눌러 주세요.'; };
+  $('#go').onclick = go; $('#num').onkeydown = e => { if (e.key === 'Enter' && !$('#go').disabled) go(); };
+}
+setInterval(() => { if (pend && send({ t: 'tap', k: pend })) pend = 0; }, 350);
+let lock; const wake = async () => { try { if (!document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen') } catch {} };
+addEventListener('pointerup', wake); document.addEventListener('visibilitychange', wake);
+document.addEventListener('contextmenu', e => e.preventDefault());
+join();
+}
+</script></body></html>
