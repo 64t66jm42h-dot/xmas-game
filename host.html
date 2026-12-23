@@ -30,6 +30,10 @@ header button.main{background:#ffd45e;border-color:#ffd45e;color:var(--ink);font
 <section><h2>루돌프 레이싱</h2><p>예선 두 경기를 마치면 조별 상위 2개 반이 결승에 올라갑니다.</p><div id="heats"></div>
 <div class="r"><button data-a="bracket">대진표 띄우기</button><button data-a="shuffle">조 무작위 추첨</button><button data-ask="raceClear">레이싱 기록 지우기</button></div>
 <label class="r">경주 길이 <select id="goal"><option value="100">짧게 (1인 100회)</option><option value="150">보통 (1인 150회)</option><option value="200">길게 (1인 200회)</option></select></label>
+<h3>참가자 추첨 <span id="ps"></span></h3><p>뽑힌 번호만 접속하고 참여할 수 있어요. 다시 뽑으면 아직 안 뽑힌 학생이 먼저 뽑혀요.</p>
+<div class="r"><label>반마다 <input id="pk" type="number" min="1" max="50" value="15" style="width:76px"> 명</label><button data-a="draw">무작위로 뽑기</button><button data-a="drawShow">명단 띄우기</button><button data-ask="drawOff">추첨 끄기 (전원 참여)</button></div>
+<details><summary>반별 인원 (번호 1번부터 끝 번호까지)</summary><div class="cn" id="sz" style="margin-top:8px"></div></details>
+<form class="r" id="swap"><input name="c" inputmode="numeric" placeholder="반" aria-label="바꿀 학생 반" style="width:70px"><input name="n" inputmode="numeric" placeholder="번호" aria-label="바꿀 학생 번호" style="width:80px"><button>결석이면 다른 번호로</button></form>
 <h3>접속 현황 <span id="tot"></span></h3><div class="cn" id="cn"></div>
 <h3>준비와 정리</h3>
 <div class="r"><button data-a="lobby">QR 접속 화면 띄우기</button><button id="bots"></button></div>
@@ -60,7 +64,7 @@ function msg(m) {
   if (m.t === 's') { S = m; draw(); }
 }
 $('#login').onsubmit = e => { e.preventDefault(); pin = $('#pin').value; send({ t: 'pin', pin }); };
-const NAME = { lobby: 'QR 접속 화면', raceBracket: '레이싱 대진표', voteIntro: '소수결 규칙', voteBoard: '소수결 점수판', voteFinal: '소수결 최종 결과' };
+const NAME = { draw: '참가자 명단', lobby: 'QR 접속 화면', raceBracket: '레이싱 대진표', voteIntro: '소수결 규칙', voteBoard: '소수결 점수판', voteFinal: '소수결 최종 결과' };
 function draw() {
   const p = S.phase, H = S.host, busy = /^race(Count|Run)$|^voteOpen$/.test(p);
   $('#now').innerHTML = p === 'voteOpen' ? `${S.no}라운드 투표 중<span id="vc"></span>` : p === 'voteResult' ? `${S.no}라운드 결과` : NAME[p] || `${HEAT[S.heat]} ${{ raceIntro: '대기', raceCount: '출발 준비', raceRun: '진행 중', raceDone: '결과' }[p]}`;
@@ -70,13 +74,15 @@ function draw() {
   if (p === 'raceIntro') a.push(['출발!', 'raceStart']);
   else if (p === 'raceRun' || p === 'voteOpen') a.push([p === 'raceRun' ? '지금 끝내기' : '지금 마감', 'stop', {}, 1]);
   else if (p === 'raceDone') a.push(['대진표 보기', 'bracket']);
-  else if (p === 'lobby' || p === 'raceBracket') a.push(undone != null ? [`${HEAT[undone]} 준비`, 'raceIntro', { heat: undone }] : ['소수결 규칙 화면', 'voteIntro']);
+  else if (p === 'lobby' || p === 'draw' || p === 'raceBracket') a.push(undone != null ? [`${HEAT[undone]} 준비`, 'raceIntro', { heat: undone }] : ['소수결 규칙 화면', 'voteIntro']);
   else if (p === 'voteResult') a.push(['점수판 보기', 'voteBoard']);
   else if ((p === 'voteIntro' || p === 'voteBoard') && next) a.push(['다음 질문 시작', 'voteStart', { id: next.id }]);
   $('#act').replaceChildren(...a.map(([t, c, o, plain]) => { const b = document.createElement('button'); b.textContent = t; if (!plain) b.className = 'main'; b.onclick = () => c === 'voteStart' ? vote(o.id) : cmd(c, o); return b; }));
   $('#heats').innerHTML = [0, 1, 2].map(h => { const r = H.results[h], cs = h < 2 ? H.groups[h] : H.finalists; return `<div class="heat"><div><b>${HEAT[h]}</b><br>${r ? r.rank.map((x, i) => `${i + 1}위 ${x.c}반`).join(', ') : h === 2 && !H.ready ? '예선이 끝나면 정해져요' : cs.map(c => c + '반').join(', ')}</div><button data-heat="${h}" ${h === 2 && !H.ready ? 'disabled' : ''}>${r ? '다시 하기' : '준비'}</button></div>`; }).join('');
   $('#goal').value = S.goal; $('#sec').value = H.voteSec; $('#undo').disabled = !H.rounds.length;
-  $('#bots').textContent = H.bots ? '가상 학생 빼기' : '연습용 가상 학생 270명 넣기';
+  $('#ps').textContent = H.pick ? `(반마다 ${H.pickSize}명 참여 중)` : '(꺼짐, 전원 참여)';
+  if (!$('#sz').children.length) { $('#sz').innerHTML = H.sizes.map((n, i) => `<label>${i + 1}반<input type="number" min="1" max="50" value="${+n}" style="width:100%;padding:4px"></label>`).join(''); $('#pk').value = H.pickSize; }
+  $('#bots').textContent = H.bots ? '가상 학생 빼기' : '연습용 가상 학생 넣기';
   $('#rn').textContent = H.rounds.length ? `(${H.rounds.length}라운드 진행)` : '';
   const y = $('#ql').scrollTop;
   $('#ql').innerHTML = H.questions.map(q => { const r = H.rounds.find(r => r.id === q.id); return `<div class="q ${r ? 'used' : ''}"><div>${esc(q.q)}<small>${esc(q.a)} / ${esc(q.b)}${r ? ` (${r.n[0]} 대 ${r.n[1]})` : `, ${esc(q.cat)}`}</small></div><button data-q="${+q.id}">${r ? '다시' : '시작'}</button></div>`; }).join('');
@@ -90,7 +96,8 @@ const vote = id => { cmd('voteStart', { id, double: $('#dbl').checked }); $('#db
 const ask = (b, f) => { if (asked === b) { asked = null; b.textContent = b.dataset.txt; return f(); } if (asked) asked.textContent = asked.dataset.txt; asked = b; b.dataset.txt = b.textContent; b.textContent = '한 번 더 누르면 실행'; setTimeout(() => { if (asked === b) { asked = null; b.textContent = b.dataset.txt; } }, 3500); };
 document.querySelector('main').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.a) cmd(d.a);
+  if (d.a === 'draw') cmd('draw', { v: +$('#pk').value, sizes: [...document.querySelectorAll('#sz input')].map(x => +x.value) });
+  else if (d.a) cmd(d.a);
   if (d.ask) ask(b, () => cmd(d.ask));
   if (d.heat) { const go = () => cmd('raceIntro', { heat: +d.heat }); S.host.results[d.heat] ? ask(b, go) : go(); }
   if (d.q) vote(+d.q);
@@ -98,6 +105,7 @@ document.querySelector('main').onclick = e => {
 };
 $('#goal').onchange = e => cmd('goal', { v: +e.target.value }); $('#sec').onchange = e => cmd('voteSec', { v: +e.target.value });
 $('#kick').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); cmd('kick', { c: f.get('c'), n: f.get('n') }); e.target.reset(); };
+$('#swap').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); cmd('swap', { c: f.get('c'), n: f.get('n') }); e.target.reset(); };
 $('#addq').onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (f.q.trim() && f.x.trim() && f.y.trim()) e.target.reset(); cmd('addQ', f); };
 }
 </script></body></html>

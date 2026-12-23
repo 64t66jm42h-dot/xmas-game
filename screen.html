@@ -17,6 +17,11 @@ h1{font-size:7vh;line-height:1.1;margin:0;font-weight:400}p{margin:0}
 .url{font-size:3.4vh;overflow-wrap:anywhere;margin-top:1.2vh}
 .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:1.6vh}
 .tile{border-radius:2vh;padding:1.4vh 0;text-align:center;border:.5vh solid #fff;text-shadow:0 1px 3px #0007}.tile b{display:block;font-size:6vh;line-height:1.05;font-weight:400}
+/* 추첨 */
+.draw{display:grid;grid-template-columns:1fr auto;gap:2.5vw;align-items:center}.draw .qr{width:34vh}.draw .url{font-size:2.4vh;max-width:34vh}
+.dg{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:1.4vh 1.2vw;height:100%}
+.dr{background:#fff;color:var(--ink);border-radius:1.8vh;display:flex;align-items:center;gap:.8vw;padding:.6vh .8vw;overflow:hidden}.dr>b{font-weight:400;font-size:3.4vh;color:#fff;border-radius:1.2vh;padding:.8vh 0;width:5.4vw;text-align:center;flex:none;text-shadow:0 1px 3px #0007}
+.dr>div{display:grid;grid-template-columns:repeat(var(--k),1fr);gap:.4vh .3vw;flex:1}.dr span{text-align:center;font-size:var(--f);line-height:1.3;border-radius:.8vh}.dr .on{background:var(--gold)}
 /* 트랙 */
 .track{background:#fff;color:var(--ink);border-radius:3vh;display:flex;flex-direction:column;overflow:hidden}
 .lane{flex:1;position:relative;border-bottom:.4vh dashed #d9e4e6}.lane:last-child{border:0}
@@ -69,7 +74,7 @@ connect(() => ({ t: 'hello', role: 'screen' }), msg, on => $('#net').hidden = on
 
 function msg(m) {
   if (m.t === 'r') rows(m.rows, m.left);
-  if (m.t === 'c' && S) { S.counts = m.counts; if (S.phase === 'lobby') tiles(); }
+  if (m.t === 'c' && S) { S.counts = m.counts; if (S.phase === 'draw' && m.on) { S.on = m.on; marks(); } if (S.phase === 'lobby') tiles(); }
   if (m.t === 'v' && S?.phase === 'voteOpen') voted(m.voted);
   if (m.t === 's') { const was = S?.phase; S = m; if (m.left != null) end = performance.now() + m.left; draw(was); }
 }
@@ -81,6 +86,11 @@ function draw(was) {
   if (p === 'lobby') {
     v.innerHTML = `<div class="top"><h1>크리스마스 반 대항전</h1><b id="r"></b></div><div class="lobby fill"><div><div class="qr"><img src="/qr.svg" alt="접속 QR 코드"></div><div class="url"></div></div><div><p style="font-size:4vh;margin-bottom:2.4vh">QR을 찍고 반과 번호를 입력하세요</p><div class="tiles"></div></div></div>`;
     $('.url').textContent = short(); tiles();
+  } else if (p === 'draw') {
+    const mx = Math.max(...S.pick.map(x => x.length)), k = mx > 24 ? 10 : mx > 10 ? 8 : 5;
+    v.innerHTML = top('이번 참가자') + `<div class="draw fill"><div class="dg" style="--k:${k};--f:${mx > 24 ? 2 : mx > 16 ? 2.8 : mx > 10 ? 3.8 : 4.4}vh">${S.pick.map((ns, i) => `<div class="dr"><b style="background:${COLORS[i + 1]}">${i + 1}반</b><div>${ns.map(n => `<span data-k="${i}-${n}">${n}</span>`).join('')}</div></div>`).join('')}</div><div><div class="qr"><img src="/qr.svg" alt="접속 QR 코드"></div><div class="url"></div><p style="font-size:2.8vh;margin-top:1.4vh;max-width:34vh">뽑힌 번호만 접속해요. 접속하면 노란색으로 바뀌어요.</p></div></div>`;
+    $('.url').textContent = short(); marks();
+    if (was !== p) tune(523, 659, 784, 1047);
   } else if (p === 'raceBracket') {
     const col = (h, i, cs) => { const r = S.results[i]; const list = r ? r.rank.map(x => x.c) : cs; return `<div class="box"><h2>${h}</h2>${list.length ? list.map((c, k) => `<div class="chip ${r && k < (i < 2 ? 2 : 1) && r.rank[k].n ? 'up' : ''}"><i style="background:${COLORS[c]}"></i><span>${c}반</span><span>${r ? k + 1 + '위' : ''}</span></div>`).join('') : '<p style="margin:auto;text-align:center">각 조 상위 2개 반이<br>올라와요</p>'}</div>`; };
     const fin = [0, 1].flatMap(i => (S.results[i]?.rank || []).filter(r => r.n).slice(0, 2).map(r => r.c));
@@ -112,6 +122,7 @@ function draw(was) {
     if (was !== p) tune(523, 659, 784, 1047, 784, 1047, 1319);
   }
 }
+function marks() { $('#r').textContent = `${sum(S.counts)} / ${sum(S.pick.map(x => x.length))}명 접속`; for (const e of v.querySelectorAll('[data-k]')) { const [i, n] = e.dataset.k.split('-'); e.classList.toggle('on', S.on[i].includes(+n)); } }
 function tiles() { $('#r').textContent = `${sum(S.counts)}명 접속`; $('.tiles').innerHTML = S.counts.slice(1).map((n, i) => `<div class="tile" style="background:${COLORS[i + 1]}">${i + 1}반<b>${n}</b></div>`).join(''); }
 function voted(n) { S.voted = n; $('#vd').textContent = `${n} / ${sum(S.counts)}명 선택`; }
 function rows(rs, left) {

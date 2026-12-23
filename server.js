@@ -18,6 +18,7 @@ const fresh = () => ({
   phase: 'lobby', groups: [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]],
   results: [null, null, null], goal: 150, heat: 0,
   rounds: [], questions: QUESTIONS.map((q, i) => ({ id: i + 1, ...q })), voteSec: 15, q: null, double: false,
+  sizes: Array(CLASSES).fill(27), pickSize: 15, pick: null, drawn: {},   // 반 인원, 뽑을 인원, 뽑힌 번호, 번호별 뽑힌 횟수
 });
 let G = fresh();
 const players = new Map();    // token → {token,c,n,bot,ws,taps,vote,...}
@@ -27,7 +28,7 @@ let race = null, voteEnd = 0, timer = null, dirty = false;
 try {
   const s = JSON.parse(fs.readFileSync(SAVE, 'utf8'));
   if (Date.now() - s.at < 6 * 3600e3) {
-    G = s.G; hostPin = hostPin || s.pin;
+    G = { ...fresh(), ...s.G }; hostPin = hostPin || s.pin;
     for (const p of s.players) players.set(p.token, { ...p, taps: 0, vote: null });
     if (/^race(Count|Run)$/.test(G.phase)) G.phase = 'raceIntro';
     if (G.phase === 'voteOpen') G.phase = 'voteBoard';
@@ -39,12 +40,22 @@ setInterval(() => {
   fs.writeFile(SAVE, JSON.stringify({ at: Date.now(), pin: hostPin, G, players: ps }), () => {});
 }, 4000).unref();
 
-const online = p => p.bot || !!p.ws;
+const active = p => !G.pick || G.pick[p.c - 1].includes(p.n);   // 추첨 중이면 뽑힌 번호만
+const online = p => (p.bot || !!p.ws) && active(p);
 const counts = () => {
   const a = Array(CLASSES + 1).fill(0);
   for (const p of players.values()) if (online(p)) a[p.c]++;
   return a;
 };
+const joined = () => { const a = Array.from({ length: CLASSES }, () => []); for (const p of players.values()) if (online(p)) a[p.c - 1].push(p.n); return a; };
+// 덜 뽑힌 번호부터, 같은 횟수끼리는 무작위로
+function choose(c, k, skip = []) {
+  const pool = Array.from({ length: G.sizes[c - 1] }, (_, i) => i + 1).filter(n => !skip.includes(n));
+  for (let i = pool.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const got = pool.sort((a, b) => (G.drawn[`${c}-${a}`] || 0) - (G.drawn[`${c}-${b}`] || 0)).slice(0, k);
+  for (const n of got) G.drawn[`${c}-${n}`] = (G.drawn[`${c}-${n}`] || 0) + 1;
+  return got;
+}
 const heatClasses = h => h < 2 ? G.groups[h]
   : [0, 1].flatMap(i => (G.results[i]?.rank || []).filter(r => r.n > 0).slice(0, FINALISTS).map(r => r.c));
 const scores = () => {
@@ -65,7 +76,7 @@ function startRace() {
   race = { classes, by: {}, start: Date.now() + 4000, token: {} };
   for (const c of classes) race.by[c] = { n: 0, taps: 0, max: 0, fin: 0 };
   for (const p of players.values()) {
-    p.taps = 0; p.in = classes.includes(p.c); p.counted = false; p.last = race.start; p.bank = 4;
+    p.taps = 0; p.in = classes.includes(p.c) && active(p); p.counted = false; p.last = race.start; p.bank = 4;
     if (p.in && online(p)) { p.counted = true; race.by[p.c].n++; }
     if (p.bot) p.speed = 5 + Math.random() * 3.5;
   }
@@ -127,6 +138,7 @@ function closeVote() {
 // ───────── 상태 전송 ─────────
 function pub() {
   const s = { t: 's', phase: G.phase, counts: counts(), goal: G.goal, heat: G.heat };
+  if (G.phase === 'draw') { s.pick = G.pick; s.on = joined(); }
   if (G.phase.startsWith('race')) {
     s.groups = G.groups; s.results = G.results; s.classes = heatClasses(G.heat);
     if (G.phase === 'raceCount') s.left = race.start - Date.now();
@@ -140,9 +152,9 @@ function pub() {
   return s;
 }
 const votedCount = () => { let v = 0; for (const p of players.values()) if (p.vote !== null && online(p)) v++; return v; };
-const me = p => p && { c: p.c, n: p.n, taps: p.taps || 0, vote: p.vote ?? null, in: !!p.in };
+const me = p => p && { c: p.c, n: p.n, taps: p.taps || 0, vote: p.vote ?? null, in: !!p.in, out: !active(p) };
 function hostExtra() {
-  return { groups: G.groups, results: G.results, questions: G.questions, voteSec: G.voteSec, scores: scores(),
+  return { pick: G.pick, pickSize: G.pickSize, sizes: G.sizes, groups: G.groups, results: G.results, questions: G.questions, voteSec: G.voteSec, scores: scores(),
     finalists: heatClasses(2), ready: !!(G.results[0] && G.results[1]),
     rounds: G.rounds.map(r => ({ id: r.id, q: r.q, n: r.n, win: r.win, double: r.double })),
     bots: [...players.values()].filter(p => p.bot).length };
@@ -167,12 +179,12 @@ setInterval(() => {
     if (tick % 4 === 0) for (const ws of socks) if (ws.role === 'play' && ws.p?.in) ws.text(big);
   }
   if (G.phase === 'voteOpen') {
-    for (const p of players.values()) if (p.bot && p.vote === null && now > p.when) p.vote = p.pick;
+    for (const p of players.values()) if (p.bot && active(p) && p.vote === null && now > p.when) p.vote = p.pick;
     if (tick % 3 === 0) { const m = JSON.stringify({ t: 'v', voted: votedCount() }); for (const ws of socks) if (ws.role === 'screen' || (ws.role === 'host' && ws.ok)) ws.text(m); }
   }
   if (countsDirty && tick % 3 === 0) {
     countsDirty = false;
-    const m = JSON.stringify({ t: 'c', counts: counts() });
+    const m = JSON.stringify({ t: 'c', counts: counts(), on: G.phase === 'draw' ? joined() : undefined });
     for (const ws of socks) if (ws.role === 'screen' || (ws.role === 'host' && ws.ok)) ws.text(m);
   }
 }, 200);
@@ -195,6 +207,7 @@ function onMessage(ws, m) {
     if (m.t === 'join') {
       const c = m.c | 0, n = m.n | 0;
       if (c < 1 || c > CLASSES || n < 1 || n > 50) return ws.json({ t: 'err', msg: '반과 번호를 다시 확인해 주세요.' });
+      if (!active({ c, n })) return ws.json({ t: 'err', msg: `${c}반 ${n}번은 이번에 뽑히지 않았어요. 큰 화면을 보며 응원해 주세요!` });
       let old = [...players.values()].find(p => !p.bot && p.c === c && p.n === n);
       if (old && old !== ws.p) {
         if (old.ws) return ws.json({ t: 'err', msg: `${c}반 ${n}번은 이미 접속 중이에요. 내 번호가 맞다면 진행자에게 알려 주세요.` });
@@ -208,7 +221,7 @@ function onMessage(ws, m) {
     }
     if (!ws.p) return;
     if (m.t === 'tap') tap(ws.p, m.k);
-    if (m.t === 'vote' && G.phase === 'voteOpen' && (m.v === 0 || m.v === 1)) { ws.p.vote = m.v; ws.json({ t: 'voteok', v: m.v }); }
+    if (m.t === 'vote' && G.phase === 'voteOpen' && active(ws.p) && (m.v === 0 || m.v === 1)) { ws.p.vote = m.v; ws.json({ t: 'voteok', v: m.v }); }
     return;
   }
   if (ws.role === 'host') {
@@ -242,6 +255,20 @@ function command(ws, m) {
       if (G.phase !== 'raceIntro') return no('경기 소개 화면을 먼저 띄워 주세요.');
       if (!heatClasses(G.heat).some(c => counts()[c])) return no('이 조에 접속한 학생이 없어요.');
       return startRace();
+    case 'draw':
+      G.pickSize = Math.min(50, Math.max(1, m.v | 0)) || 15;
+      if (Array.isArray(m.sizes) && m.sizes.length === CLASSES) G.sizes = m.sizes.map(x => Math.min(50, Math.max(1, x | 0)));
+      G.pick = G.sizes.map((_, i) => choose(i + 1, G.pickSize).sort((a, b) => a - b)); G.phase = 'draw'; break;
+    case 'drawShow': if (!G.pick) return no('먼저 참가자를 뽑아 주세요.'); G.phase = 'draw'; break;
+    case 'drawOff': G.pick = null; G.drawn = {}; if (G.phase === 'draw') G.phase = 'lobby'; break;
+    case 'swap': {
+      const c = m.c | 0, n = m.n | 0, list = G.pick?.[c - 1];
+      if (!list?.includes(n)) return no('이번에 뽑힌 번호가 아니에요.');
+      const [x] = choose(c, 1, list);
+      if (!x) return no('바꿀 수 있는 번호가 남아 있지 않아요.');
+      G.pick[c - 1] = list.map(y => y === n ? x : y).sort((a, b) => a - b); G.phase = 'draw';
+      ws.json({ t: 'note', msg: `${c}반 ${n}번 대신 ${x}번을 뽑았어요.` }); break;
+    }
     case 'bracket': G.phase = 'raceBracket'; break;
     case 'shuffle': {
       if (G.results.some(Boolean)) return no('이미 치른 경기가 있어요. 조를 다시 짜려면 레이싱 기록을 지워 주세요.');
@@ -265,7 +292,7 @@ function command(ws, m) {
     case 'voteClear': G.rounds = []; G.phase = 'voteIntro'; break;
     case 'bots':
       for (const p of [...players.values()]) if (p.bot) players.delete(p.token);
-      if (m.on) for (let c = 1; c <= CLASSES; c++) for (let n = 1; n <= 27; n++) { const token = `bot-${c}-${n}`; players.set(token, { token, c, n, bot: true, taps: 0, vote: null }); }
+      if (m.on) for (let c = 1; c <= CLASSES; c++) for (let n = 1; n <= G.sizes[c - 1]; n++) { const token = `bot-${c}-${n}`; players.set(token, { token, c, n, bot: true, taps: 0, vote: null }); }
       break;
     case 'kick': {
       const p = [...players.values()].find(p => !p.bot && p.c === (m.c | 0) && p.n === (m.n | 0));

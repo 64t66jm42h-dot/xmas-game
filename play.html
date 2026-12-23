@@ -60,8 +60,9 @@ function draw() {
   $('#who').textContent = `${me.c}반 ${me.n}번`;
   document.documentElement.style.setProperty('--me', COLORS[me.c]);
   const p = S.phase; view = p;
-  if (p === 'lobby') {
-    v.innerHTML = `${deer(me.c)}<h1>접속 완료!</h1><p>이 화면을 켜 둔 채로 기다려 주세요.<br>게임이 시작되면 자동으로 바뀌어요.</p><button class="link" id="chg">반이나 번호를 잘못 골랐어요</button>`;
+  if (me.out) { v.innerHTML = info('이번엔 응원!', '이번에는 뽑히지 않았어요.<br>다음 추첨에서 뽑히면 자동으로 참여해요.'); return; }
+  if (p === 'lobby' || p === 'draw') {
+    v.innerHTML = `${deer(me.c)}<h1>${p === 'draw' ? '참가자로 뽑혔어요!' : '접속 완료!'}</h1><p>이 화면을 켜 둔 채로 기다려 주세요.<br>게임이 시작되면 자동으로 바뀌어요.</p><button class="link" id="chg">반이나 번호를 잘못 골랐어요</button>`;
     $('#chg').onclick = () => { change = true; view = ''; join(); };
   } else if (p === 'raceIntro' || p === 'raceBracket') {
     const mineUp = p === 'raceIntro' && S.classes.includes(me.c);
